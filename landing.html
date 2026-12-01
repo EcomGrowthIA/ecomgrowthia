@@ -1922,6 +1922,14 @@ img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
           <textarea class="aima-textarea" id="reto" name="reto" placeholder="Cuéntanos brevemente tu situación..."></textarea>
         </div>
 
+        <!-- Campo trampa contra bots: invisible para personas -->
+        <div style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;" aria-hidden="true">
+          <label for="website">No rellenar</label>
+          <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <p class="aima-form-error" id="aima-form-error" role="alert" hidden style="color:#F87171;margin:0 0 12px;font-size:14px;line-height:1.5;"></p>
+
         <button type="submit" class="aima-cta-primary aima-form-submit">
           Solicitar llamada de demo
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2091,17 +2099,48 @@ img:is([sizes=auto i],[sizes^="auto," i]){contain-intrinsic-size:3000px 1500px}
     });
   })();
 
-  // Validación simple del formulario
+  // Envía al workflow de n8n "[EcomGrowthIA] Formulario web → CRM" (mismo que /contacto)
   document.getElementById('aima-form').addEventListener('submit', function(e) {
     e.preventDefault();
-    const btn = this.querySelector('button[type="submit"]');
-    btn.innerHTML = '✓ ¡Redirigiendo...';
-    btn.style.background = '#38BDF8';
-    btn.style.color = '#050B14';
+    const form = this;
+    const btn = form.querySelector('button[type="submit"]');
+    const errorBox = document.getElementById('aima-form-error');
+    const btnOriginal = btn.innerHTML;
     btn.disabled = true;
-    setTimeout(() => {
-      window.location.href = 'agendar.html';
-    }, 800);
+    btn.textContent = 'Enviando…';
+    errorBox.hidden = true;
+
+    const f = Object.fromEntries(new FormData(form).entries());
+    const etiquetaFacturacion = form.querySelector('#facturacion option:checked').textContent.trim();
+    const datos = {
+      name: f.nombre,
+      email: f.email,
+      phone: f.telefono,
+      company: f.empresa,
+      message: 'Facturación mensual: ' + etiquetaFacturacion + '\n\nMayor reto comercial:\n' + (f.reto || '(sin respuesta)'),
+      website: f.website,
+      origen: 'landing',
+    };
+
+    fetch('https://n8n.89.167.88.67.sslip.io/webhook/ecomgrowthia-formulario-web', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(datos),
+    })
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); })
+      .then(() => {
+        btn.innerHTML = '✓ ¡Redirigiendo...';
+        btn.style.background = '#38BDF8';
+        btn.style.color = '#050B14';
+        setTimeout(() => { window.location.href = 'agendar.html'; }, 800);
+      })
+      .catch(() => {
+        // Nunca fingir que se ha enviado: si falla, decirlo y dar alternativas
+        btn.disabled = false;
+        btn.innerHTML = btnOriginal;
+        errorBox.innerHTML = 'No hemos podido enviar tu solicitud. Escríbenos a <a href="mailto:info@ecomgrowthia.com" style="color:inherit;text-decoration:underline">info@ecomgrowthia.com</a> o llámanos al <a href="tel:+34685480503" style="color:inherit;text-decoration:underline">+34 685 480 503</a>.';
+        errorBox.hidden = false;
+      });
   });
 </script>
 
